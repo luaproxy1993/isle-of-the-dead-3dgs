@@ -1,22 +1,29 @@
-// Soundtrack controller: 3-state cycle  配乐: 关 → 配乐: 死亡岛 (BGM + soft water) → 仅水声 → 关
-// Uses plain <audio> elements; play() is invoked synchronously inside the click gesture so
-// mobile Chrome (Android) and iOS Safari unlock playback on the first tap.
+// Soundtrack controller: 3-state cycle starting from the default "配乐: 死亡岛"
+//   配乐: 死亡岛 (original tribute BGM + soft Styx water) → 仅水声 → 配乐: 关 → 配乐: 死亡岛
+// Music is ON by default: playback is attempted as soon as the controller is created.
+// Mobile browsers / WebViews usually block unmuted autoplay until the first user gesture, so if
+// play() is rejected we arm a one-shot capture-phase unlock on the first pointerdown / touchstart /
+// click / keydown anywhere on the page. An explicit choice on the music button cancels that unlock.
 
 export type AudioState = "off" | "bgm" | "water";
 
 export interface AudioController {
   readonly state: AudioState;
+  readonly playing: boolean;
+  readonly waitingForGesture: boolean;
   cycle: () => AudioState;
   setState: (s: AudioState) => void;
   label: () => string;
 }
 
-const NEXT: Record<AudioState, AudioState> = { off: "bgm", bgm: "water", water: "off" };
+const NEXT: Record<AudioState, AudioState> = { bgm: "water", water: "off", off: "bgm" };
 export const AUDIO_LABELS: Record<AudioState, string> = {
   off: "配乐: 关",
   bgm: "配乐: 死亡岛",
   water: "仅水声",
 };
+
+const UNLOCK_EVENTS = ["pointerdown", "touchstart", "click", "keydown"];
 
 export function createAudioController(onChange?: (s: AudioState) => void): AudioController {
   const bgm = new Audio("./assets/toteninsel_bgm.m4a");
@@ -30,9 +37,10 @@ export function createAudioController(onChange?: (s: AudioState) => void): Audio
   bgm.volume = 0.0;
   water.volume = 0.0;
 
-  let state: AudioState = "off";
+  let state: AudioState = "bgm";
   let fadeTimer: number | null = null;
-  let unlocked = false;
+  let unlockArmed = false;
+  let userChose = false;
 
   const targets = (s: AudioState) => ({
     bgm: s === "bgm" ? 0.9 : 0,
@@ -60,27 +68,55 @@ export function createAudioController(onChange?: (s: AudioState) => void): Audio
     }, 45);
   }
 
-  function safePlay(a: HTMLAudioElement) {
-    const p = a.play();
-    if (p && typeof p.catch === "function") p.catch(() => { /* blocked until next gesture */ });
+  function onUnlock() {
+    disarmUnlock();
+    if (userChose || state === "off") return;
+    startNeeded(true);
+  }
+  function armUnlock() {
+    if (unlockArmed) return;
+    unlockArmed = true;
+    for (const ev of UNLOCK_EVENTS) document.addEventListener(ev, onUnlock, { capture: true, passive: true });
+  }
+  function disarmUnlock() {
+    if (!unlockArmed) return;
+    unlockArmed = false;
+    for (const ev of UNLOCK_EVENTS) document.removeEventListener(ev, onUnlock, { capture: true } as EventListenerOptions);
   }
 
-  function apply(next: AudioState, fromGesture: boolean) {
-    state = next;
+  // Starts whichever tracks the current state needs. Never leaves an unhandled rejection.
+  function startNeeded(fromGesture: boolean) {
     const t = targets(state);
+    const pending: Promise<unknown>[] = [];
+    const tryPlay = (a: HTMLAudioElement) => {
+      if (!a.paused) return;
+      try {
+        const p = a.play() as Promise<void> | undefined;
+        if (p && typeof p.then === "function") pending.push(p);
+      } catch {
+        armUnlock();
+      }
+    };
+    if (t.bgm > 0) tryPlay(bgm);
+    if (t.water > 0) tryPlay(water);
+    if (pending.length) {
+      Promise.all(pending).then(
+        () => { disarmUnlock(); onChange?.(state); },
+        () => { if (!fromGesture) armUnlock(); onChange?.(state); }
+      );
+    }
+  }
+
+  function apply(next: AudioState, explicit: boolean) {
+    if (explicit) {
+      userChose = true;
+      disarmUnlock();
+    }
+    state = next;
     if (state === "off") {
       fadeTo("off");
     } else {
-      // Start playback synchronously within the user gesture (required by mobile autoplay policies).
-      if (t.bgm > 0 && bgm.paused) {
-        if (fromGesture && !unlocked) bgm.volume = 0;
-        safePlay(bgm);
-      }
-      if (t.water > 0 && water.paused) {
-        if (fromGesture && !unlocked) water.volume = 0;
-        safePlay(water);
-      }
-      if (fromGesture) unlocked = true;
+      startNeeded(explicit);
       fadeTo(state);
     }
     onChange?.(state);
@@ -92,14 +128,19 @@ export function createAudioController(onChange?: (s: AudioState) => void): Audio
       bgm.pause();
       water.pause();
     } else if (state !== "off") {
-      const t = targets(state);
-      if (t.bgm > 0) safePlay(bgm);
-      if (t.water > 0) safePlay(water);
+      if (unlockArmed) return; // still waiting for the first gesture
+      startNeeded(false);
     }
   });
 
+  // Default: 配乐: 死亡岛, attempt playback immediately.
+  startNeeded(false);
+  fadeTo("bgm");
+
   return {
     get state() { return state; },
+    get playing() { return state !== "off" && (!bgm.paused || !water.paused); },
+    get waitingForGesture() { return unlockArmed; },
     cycle() {
       apply(NEXT[state], true);
       return state;

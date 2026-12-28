@@ -8,6 +8,7 @@ import { loadGaussianSplats, GaussianSplatCloud } from "./splatRenderer";
 import { createWorldController, VantageKey, VANTAGES, setViewFit } from "./controls";
 import { initDeviceDetection, onDeviceChange, device, DeviceInfo } from "./device";
 import { createAudioController, AUDIO_LABELS, AudioState } from "./audio";
+import { installIdleUiAutoHide } from "./idleUi";
 
 type RenderMode = "hybrid" | "splats" | "mesh" | "clay";
 
@@ -23,6 +24,9 @@ declare global {
     __ISLE_DEBUG__?: {
       device: DeviceInfo;
       audioState: () => AudioState;
+  audioPlaying: () => boolean;
+  audioWaitingForGesture: () => boolean;
+  hudIdleHidden: () => boolean;
       controlMode: () => "orbit" | "walk";
       drawerOpen: () => boolean;
       reflectorSize: number;
@@ -110,7 +114,7 @@ function setRenderMode(mode: RenderMode) {
   });
 }
 
-// Soundtrack: 配乐: 关 → 配乐: 死亡岛 (original tribute BGM + soft Styx water) → 仅水声 → 关
+// Soundtrack (default ON): 配乐: 死亡岛 (original tribute BGM + soft Styx water) → 仅水声 → 配乐: 关 → 配乐: 死亡岛
 const btnAudio = document.getElementById("btn-audio")!;
 const btnMusic = document.getElementById("btn-music")!;
 const audioCaption = document.getElementById("audio-caption")!;
@@ -126,6 +130,7 @@ const audioCtl = createAudioController((st) => {
   audioCaption.textContent = `${AUDIO_LABELS[st]} · 点击右上角 ♫ 切换`;
 });
 btnAudio.addEventListener("click", () => audioCtl.cycle());
+
 btnMusic.addEventListener("click", () => audioCtl.cycle());
 
 // Mobile / tablet settings drawer (collapsed by default)
@@ -249,6 +254,8 @@ function updateTouchUi() {
 }
 
 let stickPointer: number | null = null;
+// 5 s idle → fade out all HUD; any touch / click / move / key → fade back in.
+const idleUi = installIdleUiAutoHide(document.getElementById("hud")!, () => stickPointer !== null);
 function resetStick() {
   stickPointer = null;
   joystick.classList.remove("active");
@@ -393,6 +400,9 @@ async function boot() {
   window.__ISLE_DEBUG__ = {
     device,
     audioState: () => audioCtl.state,
+    audioPlaying: () => audioCtl.playing,
+    audioWaitingForGesture: () => audioCtl.waitingForGesture,
+    hudIdleHidden: () => idleUi.isHidden(),
     controlMode: () => controller.mode,
     drawerOpen: () => drawer.classList.contains("open"),
     reflectorSize: bootDevice.waterReflectorSize,
