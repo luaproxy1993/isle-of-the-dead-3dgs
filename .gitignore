@@ -1,0 +1,8 @@
+node_modules/
+dist/
+fal_assets/
+renders/
+isle-of-the-dead-3d-tour.mp4
+*.log
+.DS_Store
+__pycache__/
