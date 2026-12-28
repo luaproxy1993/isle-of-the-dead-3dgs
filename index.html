@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>死亡岛 · Die Toteninsel (1883) — 360° 立体 3DGS 可进入空间</title>
+    <script type="module" crossorigin src="./assets/index-D7JMkHGZ.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BgEE2ONA.css">
+  </head>
+  <body>
+    <canvas id="webgl"></canvas>
+    <div id="hud">
+      <header class="title-card">
+        <div class="eyebrow">ARNOLD BÖCKLIN · 1883 · TRUE 360° 3D + 3DGS</div>
+        <h1>死亡岛 · Die Toteninsel</h1>
+        <p id="stats-line">正在加载立体岛屿与 3D 高斯泼溅…</p>
+      </header>
+
+      <div class="controls-bar">
+        <div class="pill-group" id="mode-group">
+          <button data-mode="hybrid" class="active">混合 3DGS + PBR</button>
+          <button data-mode="splats">纯 3DGS 泼溅</button>
+          <button data-mode="mesh">PBR 立体网格</button>
+          <button data-mode="clay">白模光影 Clay</button>
+        </div>
+
+        <div class="pill-group" id="nav-group">
+          <button id="btn-orbit" class="active">360° 自由环绕</button>
+          <button id="btn-walk">第一人称进岛 (WASD)</button>
+          <button id="btn-voyage">乘舟登岛导览</button>
+          <button id="btn-audio">环境音: 关</button>
+        </div>
+      </div>
+
+      <nav class="vantage-bar" id="vantage-group">
+        <button data-view="hero" class="active">1883 经典构图</button>
+        <button data-view="boat">卡戎渡船</button>
+        <button data-view="dock">登岛石阶</button>
+        <button data-view="interior">柏树圣林中庭</button>
+        <button data-view="colonnade">墓室回廊高台</button>
+        <button data-view="back">岛背悬崖 360°</button>
+        <button data-view="aerial">空中鸟瞰</button>
+      </nav>
+
+      <div id="walk-hint" class="walk-hint hidden">
+        <strong>进岛漫游模式</strong> · 点击画面锁定视角或拖动旋转 · <code>W A S D</code> 行走 · <code>Shift</code> 疾走 · <code>Tab</code> 切换环绕
+      </div>
+    </div>
+
+    <div id="loader">
+      <div class="loader-inner">
+        <div class="loader-title">DIE TOTENINSEL · 1883</div>
+        <div class="loader-sub" id="loader-status">加载 360° 立体岛屿与 135,000+ 3D 高斯泼溅…</div>
+      </div>
+    </div>
+
+  </body>
+</html>
