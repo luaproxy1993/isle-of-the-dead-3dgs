@@ -2,56 +2,80 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d0f16" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <link rel="icon" href="data:," />
     <title>死亡岛 · Die Toteninsel (1883) — 360° 立体 3DGS 可进入空间</title>
-    <script type="module" crossorigin src="./assets/index-D7JMkHGZ.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BgEE2ONA.css">
+    <script type="module" crossorigin src="./assets/index-CL2mSeWD.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DmPELiO7.css">
   </head>
   <body>
     <canvas id="webgl"></canvas>
     <div id="hud">
       <header class="title-card">
         <div class="eyebrow">ARNOLD BÖCKLIN · 1883 · TRUE 360° 3D + 3DGS</div>
-        <h1>死亡岛 · Die Toteninsel</h1>
+        <h1><span class="title-full">死亡岛 · Die Toteninsel</span><span class="title-compact">死亡岛 · 1883</span></h1>
+        <span class="device-pill" id="device-pill">触控模式</span>
         <p id="stats-line">正在加载立体岛屿与 3D 高斯泼溅…</p>
       </header>
 
       <div class="controls-bar">
-        <div class="pill-group" id="mode-group">
-          <button data-mode="hybrid" class="active">混合 3DGS + PBR</button>
-          <button data-mode="splats">纯 3DGS 泼溅</button>
-          <button data-mode="mesh">PBR 立体网格</button>
-          <button data-mode="clay">白模光影 Clay</button>
+        <div class="mobile-actions">
+          <button id="btn-music" class="music-pill" type="button" aria-label="配乐开关" data-state="off">
+            <span class="music-ico" aria-hidden="true">♫</span><span class="music-label">配乐</span>
+            <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+          </button>
+          <button id="btn-drawer" class="drawer-toggle" type="button" aria-expanded="false" aria-controls="settings-drawer">设置</button>
         </div>
 
-        <div class="pill-group" id="nav-group">
-          <button id="btn-orbit" class="active">360° 自由环绕</button>
-          <button id="btn-walk">第一人称进岛 (WASD)</button>
-          <button id="btn-voyage">乘舟登岛导览</button>
-          <button id="btn-audio">环境音: 关</button>
+        <div class="settings-drawer" id="settings-drawer">
+          <div class="drawer-caption">渲染模式</div>
+          <div class="pill-group" id="mode-group">
+            <button data-mode="hybrid" class="active"><span class="lbl-full">混合 3DGS + PBR</span><span class="lbl-short">混合</span></button>
+            <button data-mode="splats"><span class="lbl-full">纯 3DGS 泼溅</span><span class="lbl-short">纯 3DGS</span></button>
+            <button data-mode="mesh"><span class="lbl-full">PBR 立体网格</span><span class="lbl-short">PBR</span></button>
+            <button data-mode="clay"><span class="lbl-full">白模光影 Clay</span><span class="lbl-short">白模</span></button>
+          </div>
+
+          <div class="drawer-caption">导航方式</div>
+          <div class="pill-group" id="nav-group">
+            <button id="btn-orbit" class="active"><span class="lbl-full">360° 自由环绕</span><span class="lbl-short">360° 环绕</span></button>
+            <button id="btn-walk"><span class="lbl-full">第一人称进岛 (WASD)</span><span class="lbl-short">进岛漫游</span></button>
+            <button id="btn-voyage"><span class="lbl-full">乘舟登岛导览</span><span class="lbl-short">乘舟导览</span></button>
+            <button id="btn-audio" type="button" data-state="off">配乐: 关</button>
+          </div>
+          <div class="drawer-caption audio-caption" id="audio-caption">配乐: 关 · 点击右上角 ♫ 切换</div>
         </div>
       </div>
 
       <nav class="vantage-bar" id="vantage-group">
-        <button data-view="hero" class="active">1883 经典构图</button>
-        <button data-view="boat">卡戎渡船</button>
-        <button data-view="dock">登岛石阶</button>
-        <button data-view="interior">柏树圣林中庭</button>
-        <button data-view="colonnade">墓室回廊高台</button>
-        <button data-view="back">岛背悬崖 360°</button>
-        <button data-view="aerial">空中鸟瞰</button>
+        <button data-view="hero" class="active"><span class="lbl-full">1883 经典构图</span><span class="lbl-short">1883 经典</span></button>
+        <button data-view="boat"><span class="lbl-full">卡戎渡船</span><span class="lbl-short">卡戎渡船</span></button>
+        <button data-view="dock"><span class="lbl-full">登岛石阶</span><span class="lbl-short">登岛石阶</span></button>
+        <button data-view="interior"><span class="lbl-full">柏树圣林中庭</span><span class="lbl-short">柏树墓庭</span></button>
+        <button data-view="colonnade"><span class="lbl-full">墓室回廊高台</span><span class="lbl-short">墓室回廊</span></button>
+        <button data-view="back"><span class="lbl-full">岛背悬崖 360°</span><span class="lbl-short">岛背 360°</span></button>
+        <button data-view="aerial"><span class="lbl-full">空中鸟瞰</span><span class="lbl-short">鸟瞰</span></button>
       </nav>
 
       <div id="walk-hint" class="walk-hint hidden">
-        <strong>进岛漫游模式</strong> · 点击画面锁定视角或拖动旋转 · <code>W A S D</code> 行走 · <code>Shift</code> 疾走 · <code>Tab</code> 切换环绕
+        <span class="hint-desktop"><strong>进岛漫游模式</strong> · 点击画面锁定视角或拖动旋转 · <code>W A S D</code> 行走 · <code>Shift</code> 疾走 · <code>Tab</code> 切换环绕</span>
+        <span class="hint-touch"><strong>进岛漫游</strong> · 左下摇杆行走 · 单指拖动环视</span>
+      </div>
+
+      <div id="gesture-hint" class="gesture-hint" aria-hidden="true">单指旋转 · 双指缩放</div>
+
+      <div id="joystick" class="joystick hidden" aria-hidden="true">
+        <div class="joystick-knob" id="joystick-knob"></div>
       </div>
     </div>
 
     <div id="loader">
       <div class="loader-inner">
         <div class="loader-title">DIE TOTENINSEL · 1883</div>
-        <div class="loader-sub" id="loader-status">加载 360° 立体岛屿与 135,000+ 3D 高斯泼溅…</div>
+        <div class="loader-sub" id="loader-status">加载 360° 立体岛屿与 300,000 个 3D 高斯泼溅…</div>
       </div>
     </div>
 
