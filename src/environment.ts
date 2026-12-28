@@ -9,7 +9,8 @@ export interface EnvironmentRig {
 
 export async function createEnvironment(
   scene: THREE.Scene,
-  renderer: THREE.WebGLRenderer
+  renderer: THREE.WebGLRenderer,
+  shadowMapSize = 4096
 ): Promise<EnvironmentRig> {
   // Load 2048x1024 painterly 1883 Böcklin 360° equirectangular twilight sky
   const texLoader = new THREE.TextureLoader();
@@ -36,7 +37,7 @@ export async function createEnvironment(
   const sunLight = new THREE.DirectionalLight(0xf3ece2, 2.35);
   sunLight.position.set(-34, 21, 40);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(4096, 4096);
+  sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
   sunLight.shadow.camera.near = 6;
   sunLight.shadow.camera.far = 140;
   const d = 44;

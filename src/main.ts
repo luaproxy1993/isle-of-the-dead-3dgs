@@ -5,7 +5,9 @@ import { createEnvironment, EnvironmentRig } from "./environment";
 import { createStyxWater } from "./water";
 import { createDriftingMist } from "./mist";
 import { loadGaussianSplats, GaussianSplatCloud } from "./splatRenderer";
-import { createWorldController, VantageKey, VANTAGES } from "./controls";
+import { createWorldController, VantageKey, VANTAGES, setViewFit } from "./controls";
+import { initDeviceDetection, onDeviceChange, device, DeviceInfo } from "./device";
+import { createAudioController, AUDIO_LABELS, AudioState } from "./audio";
 
 type RenderMode = "hybrid" | "splats" | "mesh" | "clay";
 
@@ -18,8 +20,18 @@ declare global {
       setTourTime: (t: number) => void;
       getStats: () => { triangles: number; splats: number; mode: RenderMode };
     };
+    __ISLE_DEBUG__?: {
+      device: DeviceInfo;
+      audioState: () => AudioState;
+      controlMode: () => "orbit" | "walk";
+      drawerOpen: () => boolean;
+      reflectorSize: number;
+      pixelRatio: () => number;
+    };
   }
 }
+
+const bootDevice = initDeviceDetection();
 
 const params = new URLSearchParams(window.location.search);
 const isDemo = params.get("demo") === "1";
@@ -32,8 +44,8 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: "high-performance",
   preserveDrawingBuffer: isDemo,
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(bootDevice.pixelRatio);
+renderer.setSize(bootDevice.width, bootDevice.height);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.02;
 renderer.shadowMap.enabled = true;
@@ -42,9 +54,9 @@ renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.25, 460);
+const camera = new THREE.PerspectiveCamera(38, bootDevice.width / bootDevice.height, 0.25, 460);
 
-const water = createStyxWater(scene);
+const water = createStyxWater(scene, bootDevice.waterReflectorSize);
 const mist = createDriftingMist(scene);
 
 const walkHint = document.getElementById("walk-hint")!;
@@ -55,6 +67,7 @@ const controller = createWorldController(camera, canvas, (m) => {
   btnOrbit.classList.toggle("active", m === "orbit");
   btnWalk.classList.toggle("active", m === "walk");
   walkHint.classList.toggle("hidden", m !== "walk");
+  updateTouchUi();
 });
 
 let env: EnvironmentRig | null = null;
@@ -97,23 +110,40 @@ function setRenderMode(mode: RenderMode) {
   });
 }
 
-// Ambient audio toggle
-const audio = new Audio("./assets/ambient.m4a");
-audio.loop = true;
-audio.volume = 0.55;
-let audioOn = false;
+// Soundtrack: 配乐: 关 → 配乐: 死亡岛 (original tribute BGM + soft Styx water) → 仅水声 → 关
 const btnAudio = document.getElementById("btn-audio")!;
-btnAudio.addEventListener("click", () => {
-  audioOn = !audioOn;
-  if (audioOn) {
-    audio.play().catch(() => {});
-    btnAudio.textContent = "环境音: 开";
-    btnAudio.classList.add("active");
-  } else {
-    audio.pause();
-    btnAudio.textContent = "环境音: 关";
-    btnAudio.classList.remove("active");
-  }
+const btnMusic = document.getElementById("btn-music")!;
+const audioCaption = document.getElementById("audio-caption")!;
+const audioCtl = createAudioController((st) => {
+  btnAudio.textContent = AUDIO_LABELS[st];
+  btnAudio.dataset.state = st;
+  btnAudio.classList.toggle("active", st !== "off");
+  btnMusic.dataset.state = st;
+  btnMusic.classList.toggle("active", st !== "off");
+  const short = st === "off" ? "配乐" : st === "bgm" ? "死亡岛" : "水声";
+  btnMusic.querySelector(".music-label")!.textContent = short;
+  btnMusic.setAttribute("aria-label", AUDIO_LABELS[st]);
+  audioCaption.textContent = `${AUDIO_LABELS[st]} · 点击右上角 ♫ 切换`;
+});
+btnAudio.addEventListener("click", () => audioCtl.cycle());
+btnMusic.addEventListener("click", () => audioCtl.cycle());
+
+// Mobile / tablet settings drawer (collapsed by default)
+const btnDrawer = document.getElementById("btn-drawer")!;
+const drawer = document.getElementById("settings-drawer")!;
+function setDrawer(open: boolean) {
+  drawer.classList.toggle("open", open);
+  btnDrawer.setAttribute("aria-expanded", String(open));
+  btnDrawer.textContent = open ? "收起" : "设置";
+}
+btnDrawer.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setDrawer(!drawer.classList.contains("open"));
+});
+document.addEventListener("pointerdown", (e) => {
+  if (!drawer.classList.contains("open")) return;
+  const t = e.target as Node;
+  if (!drawer.contains(t) && !btnDrawer.contains(t)) setDrawer(false);
 });
 
 document.querySelectorAll("#mode-group button").forEach((btn) => {
@@ -134,15 +164,132 @@ document.querySelectorAll("#vantage-group button").forEach((btn) => {
   });
 });
 
+drawer.addEventListener("click", (e) => {
+  if ((e.target as HTMLElement).closest("button") && isCompactUi()) setDrawer(false);
+});
+
 btnOrbit.addEventListener("click", () => controller.setControlMode("orbit"));
 btnWalk.addEventListener("click", () => controller.setControlMode("walk"));
 document.getElementById("btn-voyage")!.addEventListener("click", () => controller.startVoyage());
 
-window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+let portraitFit = 1;
+const BASE_VFOV = 38;
+const BASE_HFOV = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(BASE_VFOV / 2)) * (16 / 9)));
+function applyViewport(d: DeviceInfo) {
+  const aspect = d.width / Math.max(1, d.height);
+  camera.aspect = aspect;
+  const prevFit = portraitFit;
+  portraitFit = 1;
+  if (aspect < 1.2) {
+    // Portrait / narrow: widen vertical FOV so the 1883 island keeps its horizontal framing.
+    const vfov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(BASE_HFOV / 2)) / aspect));
+    camera.fov = THREE.MathUtils.clamp(vfov, BASE_VFOV, 68);
+    // Whatever horizontal coverage the FOV cap cannot recover is recovered by dollying back,
+    // so the full 1883 island silhouette (incl. the far-right rock fin) stays in frame on phones.
+    const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * aspect;
+    const baseHalfH = Math.tan(THREE.MathUtils.degToRad(BASE_HFOV / 2));
+    portraitFit = THREE.MathUtils.clamp(baseHalfH / halfH, 1, 2.4);
+  } else {
+    camera.fov = BASE_VFOV;
+  }
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (Math.abs(portraitFit - prevFit) > 1e-3 && controller.mode === "orbit") {
+    const off = camera.position.clone().sub(controller.orbit.target);
+    const dist = off.length();
+    const next = THREE.MathUtils.clamp((dist / prevFit) * portraitFit, controller.orbit.minDistance, 260);
+    if (dist > 1e-3) camera.position.copy(controller.orbit.target).addScaledVector(off.normalize(), next);
+    controller.orbit.update();
+  }
+  controller.orbit.maxDistance = Math.max(115, 115 * portraitFit);
+  setViewFit(portraitFit);
+  renderer.setPixelRatio(d.pixelRatio);
+  renderer.setSize(d.width, d.height);
+  if (window.__ISLE_DEBUG__) window.__ISLE_DEBUG__.device = d;
+}
+onDeviceChange((d) => {
+  applyViewport(d);
+  updateTouchUi();
 });
+applyViewport(bootDevice);
+
+// ---- Touch UI: gesture hint + virtual thumbstick ----
+const gestureHint = document.getElementById("gesture-hint")!;
+const joystick = document.getElementById("joystick")!;
+const joystickKnob = document.getElementById("joystick-knob")!;
+const devicePill = document.getElementById("device-pill")!;
+let gestureHintTimer: number | null = null;
+let gestureHintDismissed = false;
+
+function isCompactUi() {
+  return device.kind !== "desktop";
+}
+
+function showGestureHint() {
+  if (!isCompactUi() || gestureHintDismissed || controller.mode !== "orbit") return;
+  gestureHint.classList.add("show");
+  if (gestureHintTimer !== null) window.clearTimeout(gestureHintTimer);
+  gestureHintTimer = window.setTimeout(() => gestureHint.classList.remove("show"), 4500);
+}
+function dismissGestureHint() {
+  gestureHintDismissed = true;
+  gestureHint.classList.remove("show");
+}
+canvas.addEventListener("pointerdown", dismissGestureHint, { passive: true });
+
+function updateTouchUi() {
+  devicePill.textContent = device.kind === "tablet" ? "平板触控" : "触控模式";
+  const showStick = device.isTouch && isCompactUi() && controller.mode === "walk";
+  joystick.classList.toggle("hidden", !showStick);
+  if (!showStick) resetStick();
+  if (controller.mode !== "orbit") gestureHint.classList.remove("show");
+  if (!isCompactUi()) {
+    gestureHint.classList.remove("show");
+    setDrawer(false);
+  }
+}
+
+let stickPointer: number | null = null;
+function resetStick() {
+  stickPointer = null;
+  joystick.classList.remove("active");
+  joystickKnob.style.transform = "translate(0px, 0px)";
+  controller.setMoveAxis(0, 0);
+}
+function moveStick(e: PointerEvent) {
+  const rect = joystick.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const maxR = rect.width / 2 - 22;
+  let dx = e.clientX - cx;
+  let dy = e.clientY - cy;
+  const len = Math.hypot(dx, dy);
+  if (len > maxR) {
+    dx = (dx / len) * maxR;
+    dy = (dy / len) * maxR;
+  }
+  joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  controller.setMoveAxis(dx / maxR, -dy / maxR);
+}
+joystick.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (stickPointer !== null) return;
+  stickPointer = e.pointerId;
+  joystick.classList.add("active");
+  try { joystick.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+  moveStick(e);
+});
+joystick.addEventListener("pointermove", (e) => {
+  if (e.pointerId !== stickPointer) return;
+  e.preventDefault();
+  moveStick(e);
+});
+const endStick = (e: PointerEvent) => {
+  if (e.pointerId === stickPointer) resetStick();
+};
+joystick.addEventListener("pointerup", endStick);
+joystick.addEventListener("pointercancel", endStick);
+joystick.addEventListener("lostpointercapture", endStick);
 
 let deterministicTime: number | null = null;
 const clock = new THREE.Clock();
@@ -177,10 +324,10 @@ async function boot() {
   const statsLine = document.getElementById("stats-line")!;
 
   const gltfLoader = new GLTFLoader();
-  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const maxAniso = Math.min(bootDevice.maxAnisotropy, renderer.capabilities.getMaxAnisotropy());
 
   const [envRig, islandGltf, boatGltf, splatCloud] = await Promise.all([
-    createEnvironment(scene, renderer),
+    createEnvironment(scene, renderer, bootDevice.shadowMapSize),
     gltfLoader.loadAsync("./assets/fal_island_opt.glb"),
     gltfLoader.loadAsync("./assets/fal_boat_opt.glb"),
     loadGaussianSplats(scene, "./assets/isle_3dgs.bin"),
@@ -242,6 +389,17 @@ async function boot() {
   statsLine.textContent = `360° 精雕建模 (${triangleCount.toLocaleString()} 三角面 · 2K PBR) · ${splats.count.toLocaleString()} 个各向异性 3D 高斯泼溅`;
   loaderStatus.textContent = "加载完成";
   document.getElementById("loader")!.classList.add("done");
+
+  window.__ISLE_DEBUG__ = {
+    device,
+    audioState: () => audioCtl.state,
+    controlMode: () => controller.mode,
+    drawerOpen: () => drawer.classList.contains("open"),
+    reflectorSize: bootDevice.waterReflectorSize,
+    pixelRatio: () => renderer.getPixelRatio(),
+  };
+  updateTouchUi();
+  window.setTimeout(showGestureHint, 600);
 
   window.__ISLE_3D__ = {
     ready: true,

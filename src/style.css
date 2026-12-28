@@ -2,7 +2,10 @@
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
   background: #0d0f16;
   color: #ebe5d8;
   font-family: "Inter", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
@@ -13,7 +16,10 @@ html, body {
   inset: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   display: block;
+  touch-action: none;
+  outline: none;
 }
 #hud {
   position: fixed;
@@ -122,6 +128,9 @@ button.active {
   color: #efe7d6;
 }
 .walk-hint.hidden { display: none; }
+.lbl-short, .title-compact, .hint-touch, .device-pill, .mobile-actions, .drawer-caption, .gesture-hint, .joystick { display: none; }
+.settings-drawer { display: contents; }
+button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .walk-hint code {
   background: rgba(255, 255, 255, 0.12);
   padding: 1px 5px;
@@ -153,3 +162,270 @@ button.active {
   font-size: 13px;
   color: rgba(235, 229, 216, 0.66);
 }
+
+
+/* ============================================================
+   Touch layouts: phones (.device-mobile) and touch tablets (.device-tablet)
+   ============================================================ */
+:is(.device-mobile, .device-tablet) .lbl-full,
+:is(.device-mobile, .device-tablet) .title-full { display: none; }
+:is(.device-mobile, .device-tablet) .lbl-short,
+:is(.device-mobile, .device-tablet) .title-compact { display: inline; }
+
+:is(.device-mobile, .device-tablet) .title-card {
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  padding: 0 10px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 19px;
+  background: rgba(14, 16, 24, 0.6);
+  max-width: calc(100vw - 190px);
+}
+:is(.device-mobile, .device-tablet) .title-card .eyebrow,
+:is(.device-mobile, .device-tablet) .title-card p { display: none; }
+:is(.device-mobile, .device-tablet) .title-card h1 {
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+:is(.device-mobile, .device-tablet) .device-pill {
+  display: inline-block;
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 8px;
+  color: rgba(226, 214, 190, 0.78);
+  border: 1px solid rgba(226, 198, 152, 0.28);
+  background: rgba(214, 184, 138, 0.10);
+  white-space: nowrap;
+}
+
+:is(.device-mobile, .device-tablet) .controls-bar {
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  gap: 0;
+}
+:is(.device-mobile, .device-tablet) .mobile-actions {
+  display: flex;
+  gap: 6px;
+}
+:is(.device-mobile, .device-tablet) .mobile-actions button {
+  height: 38px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 19px;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: rgba(14, 16, 24, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(235, 224, 200, 0.16);
+  color: #efe7d6;
+}
+:is(.device-mobile, .device-tablet) .music-pill .music-ico { font-size: 15px; line-height: 1; }
+:is(.device-mobile, .device-tablet) .music-pill[data-state="bgm"] {
+  background: rgba(214, 184, 138, 0.30);
+  border-color: rgba(236, 208, 160, 0.6);
+  color: #fff6e4;
+}
+:is(.device-mobile, .device-tablet) .music-pill[data-state="water"] {
+  background: rgba(140, 168, 204, 0.26);
+  border-color: rgba(170, 196, 228, 0.55);
+  color: #eef4ff;
+}
+:is(.device-mobile, .device-tablet) .drawer-toggle[aria-expanded="true"] {
+  background: rgba(214, 184, 138, 0.26);
+  border-color: rgba(226, 198, 152, 0.5);
+}
+.eq { display: none; align-items: flex-end; gap: 2px; height: 12px; }
+.music-pill[data-state="bgm"] .eq,
+.music-pill[data-state="water"] .eq { display: inline-flex; }
+.eq i {
+  display: block;
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: eq-bounce 0.9s ease-in-out infinite;
+}
+.eq i:nth-child(2) { animation-delay: 0.25s; }
+.eq i:nth-child(3) { animation-delay: 0.5s; }
+.music-pill[data-state="water"] .eq i { animation-duration: 1.6s; }
+@keyframes eq-bounce {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+:is(.device-mobile, .device-tablet) .settings-drawer {
+  display: none;
+  position: absolute;
+  top: 46px;
+  right: 0;
+  width: min(300px, calc(100vw - 20px));
+  padding: 10px;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(14, 16, 24, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(235, 224, 200, 0.16);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+}
+:is(.device-mobile, .device-tablet) .settings-drawer.open {
+  display: flex;
+}
+@keyframes drawer-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+:is(.device-mobile, .device-tablet) .drawer-caption {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: rgba(200, 182, 152, 0.85);
+  padding: 2px 4px 0;
+}
+:is(.device-mobile, .device-tablet) .settings-drawer .pill-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  backdrop-filter: none;
+}
+:is(.device-mobile, .device-tablet) #nav-group #btn-audio { display: none; }
+:is(.device-mobile, .device-tablet) .settings-drawer button {
+  min-height: 40px;
+  font-size: 13px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(235, 224, 200, 0.10);
+}
+:is(.device-mobile, .device-tablet) .settings-drawer button.active {
+  background: rgba(214, 184, 138, 0.26);
+  border-color: rgba(226, 198, 152, 0.5);
+}
+:is(.device-mobile, .device-tablet) .audio-caption {
+  letter-spacing: 0.04em;
+  color: rgba(235, 229, 216, 0.66);
+  padding-top: 4px;
+}
+
+:is(.device-mobile, .device-tablet) .vantage-bar {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: none;
+  max-width: none;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 6px max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  background: linear-gradient(to top, rgba(10, 12, 18, 0.55), rgba(10, 12, 18, 0));
+  border: none;
+  border-radius: 0;
+  backdrop-filter: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+:is(.device-mobile, .device-tablet) .vantage-bar::-webkit-scrollbar { display: none; }
+:is(.device-mobile, .device-tablet) .vantage-bar button {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 18px;
+  font-size: 12.5px;
+  scroll-snap-align: start;
+  background: rgba(14, 16, 24, 0.66);
+  border: 1px solid rgba(235, 224, 200, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+:is(.device-mobile, .device-tablet) .vantage-bar button.active {
+  background: rgba(214, 184, 138, 0.32);
+  border-color: rgba(226, 198, 152, 0.55);
+}
+
+:is(.device-mobile, .device-tablet) .walk-hint {
+  bottom: auto;
+  top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+  padding: 6px 12px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  max-width: calc(100vw - 20px);
+}
+:is(.device-mobile, .device-tablet) .hint-desktop { display: none; }
+:is(.device-mobile, .device-tablet) .hint-touch { display: inline; }
+
+:is(.device-mobile, .device-tablet) .gesture-hint {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 54px);
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 14px;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: rgba(239, 231, 214, 0.86);
+  background: rgba(14, 16, 24, 0.5);
+  border: 1px solid rgba(235, 224, 200, 0.12);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  white-space: nowrap;
+}
+:is(.device-mobile, .device-tablet) .gesture-hint.show { opacity: 1; }
+
+:is(.device-mobile, .device-tablet) .joystick {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 58px);
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: rgba(14, 16, 24, 0.34);
+  border: 1px solid rgba(235, 224, 200, 0.28);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  pointer-events: auto;
+  touch-action: none;
+}
+:is(.device-mobile, .device-tablet) .joystick.hidden { display: none; }
+:is(.device-mobile, .device-tablet) .joystick:not(.hidden) { display: block; }
+.joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(246, 232, 204, 0.85), rgba(196, 168, 124, 0.55));
+  border: 1px solid rgba(255, 244, 222, 0.55);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s ease-out;
+  pointer-events: none;
+}
+.joystick.active .joystick-knob { transition: none; }
+
+/* Very narrow phones: drop the device pill so the top row never collides */
+.device-mobile.orient-portrait .title-card { max-width: calc(100vw - 176px); }
+@media (max-width: 359px) {
+  .device-mobile .device-pill { display: none; }
+}
+
+/* Touch tablets in landscape have room for a slightly roomier top bar */
+.device-tablet .title-card h1 { font-size: 15px; }

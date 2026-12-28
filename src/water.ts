@@ -6,7 +6,7 @@ export interface StyxWater {
   update: (time: number) => void;
 }
 
-export function createStyxWater(scene: THREE.Scene): StyxWater {
+export function createStyxWater(scene: THREE.Scene, reflectorSize = 1024): StyxWater {
   const geo = new THREE.PlaneGeometry(460, 460);
 
   const customShader = {
@@ -97,8 +97,8 @@ export function createStyxWater(scene: THREE.Scene): StyxWater {
 
   const reflector = new Reflector(geo, {
     clipBias: 0.003,
-    textureWidth: 1024,
-    textureHeight: 1024,
+    textureWidth: reflectorSize,
+    textureHeight: reflectorSize,
     color: 0x9ba5b8,
     shader: customShader,
   });

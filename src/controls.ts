@@ -52,6 +52,16 @@ export const VANTAGES: Record<VantageKey, VantageDef> = {
   },
 };
 
+let viewFit = 1;
+/** Portrait phones dolly back so the island keeps its horizontal framing. */
+export function setViewFit(f: number) {
+  viewFit = f;
+}
+function fitPos(pos: [number, number, number], target: [number, number, number]) {
+  const t = new THREE.Vector3(...target);
+  return t.add(new THREE.Vector3(...pos).sub(t).multiplyScalar(viewFit));
+}
+
 export interface WorldController {
   mode: "orbit" | "walk";
   orbit: OrbitControls;
@@ -60,6 +70,8 @@ export interface WorldController {
   startVoyage: () => void;
   applyTourTime: (t: number) => "hybrid" | "splats";
   update: (dt: number) => void;
+  /** Virtual thumbstick axis: x = strafe right (+), y = forward (+), each in [-1, 1]. */
+  setMoveAxis: (x: number, y: number) => void;
 }
 
 function sampleWalkableHeight(x: number, z: number): number | null {
@@ -121,27 +133,49 @@ export function createWorldController(
   });
   window.addEventListener("keyup", (e) => keys.delete(e.code));
 
-  canvas.addEventListener("mousedown", (e) => {
+  // Look-around in walk mode: mouse drag, 1-finger touch drag, or pointer lock.
+  let lookPointerId: number | null = null;
+  canvas.addEventListener("pointerdown", (e) => {
     if (mode !== "walk") return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (lookPointerId !== null) return; // ignore extra fingers (pinch etc.)
+    lookPointerId = e.pointerId;
     draggingLook = true;
     lastMouseX = e.clientX;
     lastMouseY = e.clientY;
   });
-  window.addEventListener("mouseup", () => { draggingLook = false; });
-  window.addEventListener("mousemove", (e) => {
+  const endLook = (e: PointerEvent) => {
+    if (lookPointerId === e.pointerId) {
+      lookPointerId = null;
+      draggingLook = false;
+    }
+  };
+  window.addEventListener("pointerup", endLook);
+  window.addEventListener("pointercancel", endLook);
+  window.addEventListener("pointermove", (e) => {
     if (mode !== "walk") return;
-    if (document.pointerLockElement === canvas) {
+    if (e.pointerType === "mouse" && document.pointerLockElement === canvas) {
       yaw -= e.movementX * 0.0022;
       pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.0022, -1.15, 1.15);
-    } else if (draggingLook) {
+      return;
+    }
+    if (draggingLook && e.pointerId === lookPointerId) {
       const dx = e.clientX - lastMouseX;
       const dy = e.clientY - lastMouseY;
       lastMouseX = e.clientX;
       lastMouseY = e.clientY;
-      yaw -= dx * 0.004;
-      pitch = THREE.MathUtils.clamp(pitch - dy * 0.004, -1.15, 1.15);
+      const sens = e.pointerType === "touch" ? 0.005 : 0.004;
+      yaw -= dx * sens;
+      pitch = THREE.MathUtils.clamp(pitch - dy * sens, -1.15, 1.15);
     }
   });
+
+  let axisX = 0;
+  let axisY = 0;
+  function setMoveAxis(x: number, y: number) {
+    axisX = THREE.MathUtils.clamp(x, -1, 1);
+    axisY = THREE.MathUtils.clamp(y, -1, 1);
+  }
 
   function syncWalkAnglesFromCamera() {
     const dir = new THREE.Vector3();
@@ -181,13 +215,13 @@ export function createWorldController(
     const v = VANTAGES[key];
     if (instant) {
       flight = null;
-      camera.position.set(...v.pos);
+      camera.position.copy(fitPos(v.pos, v.target));
       orbit.target.set(...v.target);
       orbit.update();
       return;
     }
     const p0 = camera.position.clone();
-    const p1 = new THREE.Vector3(...v.pos);
+    const p1 = fitPos(v.pos, v.target);
     const dist = p0.distanceTo(p1);
     flight = {
       t: 0,
@@ -269,6 +303,11 @@ export function createWorldController(
       return;
     }
 
+    if (mode !== "walk") {
+      axisX = 0;
+      axisY = 0;
+    }
+
     if (mode === "walk") {
       const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
       const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -277,8 +316,15 @@ export function createWorldController(
       if (keys.has("KeyS") || keys.has("ArrowDown")) move.sub(fwd);
       if (keys.has("KeyD") || keys.has("ArrowRight")) move.add(right);
       if (keys.has("KeyA") || keys.has("ArrowLeft")) move.sub(right);
+      const axisMag = Math.min(1, Math.hypot(axisX, axisY));
+      if (axisMag > 0.08) {
+        move.addScaledVector(fwd, axisY);
+        move.addScaledVector(right, axisX);
+      }
       if (move.lengthSq() > 0) {
-        move.normalize().multiplyScalar((keys.has("ShiftLeft") ? 7.5 : 4.2) * dt);
+        move.normalize();
+        const speed = (keys.has("ShiftLeft") ? 7.5 : 4.2) * (axisMag > 0.08 ? Math.max(0.25, axisMag) : 1);
+        move.multiplyScalar(speed * dt);
         const nx = camera.position.x + move.x;
         const nz = camera.position.z + move.z;
         const h = sampleWalkableHeight(nx, nz);
@@ -308,5 +354,6 @@ export function createWorldController(
     startVoyage,
     applyTourTime,
     update,
+    setMoveAxis,
   };
 }
